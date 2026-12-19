@@ -142,112 +142,42 @@ st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
 
-html, body, [class*="css"] {
-    font-family: 'DM Sans', sans-serif;
-}
-.stApp {
-    background:
-      radial-gradient(circle at 10% 0%, rgba(30, 110, 150, .10), transparent 28%),
-      linear-gradient(180deg, #f7f9fc 0%, #f1f5f9 100%);
-}
-.block-container {
-    max-width: 1220px;
-    padding-top: 1.5rem;
-    padding-bottom: 3rem;
-}
+html, body, [class*="css"] { font-family: 'DM Sans', sans-serif; }
+.stApp { background: var(--background-color); color: var(--text-color); }
+.block-container { max-width: 1220px; padding-top: 1.5rem; padding-bottom: 3rem; }
 .hero {
     background: linear-gradient(120deg, #0b1f33 0%, #123b59 55%, #17617a 100%);
-    padding: 30px 34px;
-    border-radius: 22px;
-    color: #ffffff;
-    box-shadow: 0 14px 35px rgba(15, 43, 67, .16);
-    margin-bottom: 24px;
+    padding: 30px 34px; border-radius: 22px; color: #ffffff;
+    box-shadow: 0 14px 35px rgba(15, 43, 67, .16); margin-bottom: 24px;
 }
-.hero h1 {
-    color: #ffffff !important;
-    font-size: 2.15rem;
-    font-weight: 800;
-    letter-spacing: -.7px;
-    margin: 0 0 7px 0;
-}
-.hero p {
-    color: #d6e7f2 !important;
-    font-size: 1rem;
-    margin: 0;
-}
-.eyebrow {
-    color: #91d7e7;
-    text-transform: uppercase;
-    letter-spacing: 2px;
-    font-size: .72rem;
-    font-weight: 700;
-    margin-bottom: 8px;
-}
-.section-intro {
-    color: #64748b;
-    margin-top: -8px;
-    margin-bottom: 18px;
-}
-div[data-testid="stMetric"] {
-    background: #ffffff;
-    border: 1px solid #e5edf4;
-    padding: 17px 18px;
-    border-radius: 16px;
-    box-shadow: 0 5px 18px rgba(15, 35, 55, .045);
-}
-div[data-testid="stMetricLabel"] {
-    color: #64748b;
-    font-weight: 600;
-}
-div.stButton > button, div.stFormSubmitButton > button {
-    border-radius: 11px;
-    font-weight: 700;
-    min-height: 46px;
-    transition: all .15s ease;
-}
-div.stButton > button[kind="primary"],
-div.stFormSubmitButton > button[kind="primary"] {
-    background: linear-gradient(100deg, #0d5578, #087f8c);
-    border: 0;
-}
-div.stButton > button[kind="primary"]:hover,
-div.stFormSubmitButton > button[kind="primary"]:hover {
-    filter: brightness(1.08);
-    box-shadow: 0 7px 18px rgba(8, 100, 125, .18);
-}
-.finding-card {
-    background: #ffffff;
-    border: 1px solid #e4ebf2;
-    border-left: 4px solid #e09a35;
-    border-radius: 12px;
-    padding: 14px 16px;
-    margin: 9px 0;
-    box-shadow: 0 3px 12px rgba(15, 35, 55, .035);
-}
-.url-card {
-    background: #ffffff;
-    border: 1px solid #e4ebf2;
-    border-radius: 12px;
-    padding: 12px 15px;
-    margin: 8px 0;
-    overflow-wrap: anywhere;
-}
-.info-strip {
-    background: #eaf3f8;
-    border: 1px solid #d6e7f0;
-    color: #23465d;
-    padding: 13px 16px;
-    border-radius: 12px;
-    font-size: .9rem;
-}
-div[data-testid="stSidebar"] {
-    background: #f0f5f9;
-    border-right: 1px solid #e1e9ef;
-}
-hr {
-    border-color: #e3eaf0;
-}
-footer {visibility: hidden;}
+.hero h1 { color: #ffffff !important; font-size: 2.15rem; font-weight: 800;
+    letter-spacing: -.7px; margin: 0 0 7px 0; }
+.hero p { color: #d6e7f2 !important; font-size: 1rem; margin: 0; }
+.eyebrow { color: #91d7e7; text-transform: uppercase; letter-spacing: 2px;
+    font-size: .72rem; font-weight: 700; margin-bottom: 8px; }
+.section-intro { color: var(--text-color); opacity: .72; margin-top: -8px; margin-bottom: 18px; }
+div[data-testid="stMetric"] { background: var(--secondary-background-color);
+    color: var(--text-color); border: 1px solid var(--border-color); padding: 17px 18px;
+    border-radius: 16px; box-shadow: 0 5px 18px rgba(15, 35, 55, .045); }
+div[data-testid="stMetricLabel"] { color: var(--text-color); opacity: .75; font-weight: 600; }
+div.stButton > button, div.stFormSubmitButton > button { border-radius: 11px;
+    font-weight: 700; min-height: 46px; transition: all .15s ease; }
+div.stButton > button[kind="primary"], div.stFormSubmitButton > button[kind="primary"] {
+    background: linear-gradient(100deg, #0d5578, #087f8c); border: 0; color: #ffffff; }
+div.stButton > button[kind="primary"]:hover, div.stFormSubmitButton > button[kind="primary"]:hover {
+    filter: brightness(1.08); box-shadow: 0 7px 18px rgba(8, 100, 125, .18); }
+.finding-card, .url-card { background: var(--secondary-background-color);
+    color: var(--text-color); border: 1px solid var(--border-color);
+    border-radius: 12px; padding: 14px 16px; margin: 9px 0;
+    box-shadow: 0 3px 12px rgba(15, 35, 55, .035); overflow-wrap: anywhere; }
+.finding-card { border-left: 4px solid #e09a35; }
+.info-strip { background: var(--secondary-background-color);
+    border: 1px solid var(--border-color); color: var(--text-color);
+    padding: 13px 16px; border-radius: 12px; font-size: .9rem; }
+div[data-testid="stSidebar"] { background: var(--secondary-background-color);
+    border-right: 1px solid var(--border-color); }
+hr { border-color: var(--border-color); }
+footer { visibility: hidden; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -896,16 +826,6 @@ def main():
             "SQLAlchemy · SQLite/PostgreSQL"
         )
 
-        st.warning(
-            "Limitations: this MVP does not visit URLs, check live domain "
-            "reputation, scan attachments or independently verify SPF/DKIM/DMARC. "
-            "A low score does not guarantee an email is safe."
-        )
-
-        st.caption(
-            "Configured Groq model: "
-            + str(get_secret("GROQ_MODEL", DEFAULT_MODEL))
-        )
 
 
 if __name__ == "__main__":
