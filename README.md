@@ -1,127 +1,141 @@
+# 🛡️ PhishGuard AI
+### Intelligent Phishing Email Detection and Analysis System
 
-# PhishGuard AI
+PhishGuard AI is an AI-assisted email security application that helps users inspect suspicious emails, identify common phishing indicators, assess potential risk and understand findings through plain-language explanations.
 
-## Intelligent Phishing Email Detection and Analysis System
+Built with **Python, Streamlit and Groq API**, the application combines transparent rule-based checks with an LLM-generated threat explanation.
 
-PhishGuard AI is a Python-based cybersecurity web application built with Streamlit and Groq AI. It helps users inspect suspicious emails, identify common phishing indicators, calculate risk scores and understand potential email threats.
+---
+
+## Overview
+
+Phishing remains a common technique for credential theft, financial fraud and social engineering. PhishGuard AI provides a simple analysis workflow: submit an email, inspect its available indicators, review a risk assessment and understand recommended precautions.
+
+> **Project status:** Hackathon MVP. Risk assessments are heuristic and advisory. They are not a guarantee that an email is malicious or safe.
 
 ## Core Features
 
-1. **Email Submission:** Paste email content or upload an `.eml` file.
-2. **Email Header Analysis:** Extract sender, Reply-To and available authentication information.
-3. **Suspicious URL Detection:** Extract URLs and identify suspicious URL characteristics.
-4. **Phishing Pattern Detection:** Identify urgent language, account threats, credential requests and social engineering indicators.
-5. **Risk Scoring System:** Calculate a score from 0–100 and classify risk as Low, Medium, High or Critical.
-6. **AI-Powered Threat Explanation:** Use Groq API to explain detected threats.
-7. **Security Recommendations:** Display practical security recommendations.
-8. **Analysis Results Dashboard:** Display risk scores, indicators, URLs and explanations.
-9. **Email History:** Save and retrieve previous analyses for each signed-in user.
+| # | Feature | Description |
+|---|---|---|
+| 1 | Email Submission | Paste email content or upload an `.eml` file. |
+| 2 | Email Header Analysis | Extract sender, Reply-To and available authentication results. |
+| 3 | Suspicious URL Detection | Extract URLs and flag selected suspicious characteristics. |
+| 4 | Phishing Pattern Detection | Identify urgency, account threats, credential requests and related language. |
+| 5 | Risk Scoring | Produce a 0–100 heuristic score and Low, Medium, High or Critical classification. |
+| 6 | AI Threat Explanation | Use Groq-hosted LLM inference to explain the supplied evidence. |
+| 7 | Security Recommendations | Present practical steps based on the analysis. |
+| 8 | Results Dashboard | Display the score, findings, extracted URLs and explanation. |
+| 9 | Email History | Store and retrieve previous analysis reports. |
 
 ## Technology Stack
 
-- Python
-- Streamlit
-- Groq API
-- OpenAI GPT-OSS 20B model through Groq
-- SQLAlchemy
-- SQLite / PostgreSQL
-- GitHub
+- **Language:** Python
+- **Web interface:** Streamlit
+- **AI inference:** Groq API
+- **Model:** Configurable through `GROQ_MODEL`
+- **Database layer:** SQLAlchemy
+- **Local database:** SQLite
+- **Optional hosted database:** PostgreSQL
+- **Source control:** GitHub
+- **Deployment:** Streamlit Community Cloud
 
-## Project Structure
+## Repository Structure
 
 ```text
 PhishGuard-AI/
-│
 ├── app.py
 ├── requirements.txt
-├── README.md
-└── .streamlit/
-    └── secrets.toml
+└── README.md
 ```
 
-## Installation
+## Deployment on Streamlit Community Cloud
 
-Install the project dependencies:
+### 1. Push the project to GitHub
 
-```bash
-pip install -r requirements.txt
-```
+Ensure the repository contains:
 
-## Configuration
+- `app.py`
+- `requirements.txt`
+- `README.md`
 
-Configure the following values in Streamlit Cloud under:
+Do not commit API keys, private credentials or a local database file.
 
-**App Settings → Secrets**
+### 2. Create the Streamlit app
+
+1. Open [Streamlit Community Cloud](https://share.streamlit.io/).
+2. Sign in with the GitHub account that owns or can access the repository.
+3. Select **Create app**.
+4. Choose the PhishGuard AI repository.
+5. Select branch `main`.
+6. Set the main file path to `app.py`.
+7. Deploy the application.
+
+### 3. Configure Streamlit Secrets
+
+Open the deployed app's **Manage app → Settings → Secrets** section and configure:
 
 ```toml
-GROQ_API_KEY = "your_groq_api_key"
+GROQ_API_KEY = "your_actual_groq_api_key"
 GROQ_MODEL = "openai/gpt-oss-20b"
-
-DATABASE_URL = "sqlite:///phishguard_history.db"
-
-[APP_USERS]
-hassan = "YOUR_GENERATED_PASSWORD_HASH"
 ```
 
-Replace the API key and password hash with your actual values.
+Never place the real API key in `app.py`, GitHub commits, screenshots or public documentation.
 
-### Generate a Password Hash
+### 4. Database configuration
 
-Run this command in a Python terminal:
+By default, the app uses a local SQLite database file named `phishguard_history.db`.
 
-```bash
-python -c "import secrets,hashlib,getpass; p=getpass.getpass('Password: '); s=secrets.token_bytes(16); print('pbkdf2_sha256$600000$'+s.hex()+'$'+hashlib.pbkdf2_hmac('sha256',p.encode(),s,600000).hex())"
+For durable cloud history, configure a managed PostgreSQL database and add its connection URL to Streamlit Secrets:
+
+```toml
+DATABASE_URL = "postgresql://username:password@host:5432/database"
 ```
 
-Copy the generated hash into the `APP_USERS` section of Streamlit Secrets.
+The application normalizes standard PostgreSQL URLs for the `psycopg` driver.
 
-You can add additional users by adding more usernames and their password hashes under `[APP_USERS]`.
+**Important:** Local files on cloud application instances may not survive restarts, rebuilds or redeployments. SQLite is convenient for an MVP demonstration, but it is not a reliable persistent cloud database unless the hosting platform provides durable storage.
 
-## Run Locally
+## User Interface and Analysis Workflow
 
-Start the application:
-
-```bash
-streamlit run app.py
-```
-
-## Deployment
-
-1. Push `app.py`, `requirements.txt` and `README.md` to GitHub.
-2. Open Streamlit Community Cloud.
-3. Connect your GitHub repository.
-4. Select `app.py` as the main application file.
-5. Configure the required secrets.
-6. Deploy the application.
-
-## Database Configuration
-
-SQLite is suitable for local development and testing.
-
-For persistent cloud email history, configure a managed PostgreSQL database and provide its connection URL through `DATABASE_URL`.
-
-SQLite files on cloud hosting may not survive application restarts or redeployments.
+1. Open the application.
+2. Select **Paste email content** or **Upload .eml file**.
+3. Submit the email using the visible Analyze button.
+4. Review extracted sender information and authentication results.
+5. Inspect detected indicators and URLs.
+6. Review the heuristic risk score and risk classification.
+7. Read the AI-generated explanation and security recommendations.
+8. Open **Email History** to revisit saved reports.
 
 ## Testing Checklist
 
-- Test a legitimate email.
-- Test a phishing email containing multiple suspicious URLs.
-- Test uploading an `.eml` file.
-- Check whether email history remains available after refreshing.
-- Verify the application continues to provide rule-based results if Groq is unavailable.
-- Verify that separate user accounts cannot access each other's history.
+- [ ] Submit a normal, synthetic legitimate email.
+- [ ] Submit a synthetic phishing email with several URLs.
+- [ ] Upload a valid `.eml` test file.
+- [ ] Confirm the Analyze button is visible and usable after entering content.
+- [ ] Confirm the Analyze button is usable after selecting a file.
+- [ ] Refresh the app and inspect Email History.
+- [ ] Verify the application displays rule-based results when Groq is unavailable.
+- [ ] Verify the application handles malformed email files gracefully.
 
-## Security and Limitations
+## Security, Privacy and Limitations
 
-- Never publish API keys or passwords in GitHub.
-- Keep Streamlit Secrets private.
-- Use synthetic email samples for demonstrations.
-- The application does not visit URLs or perform live domain reputation checks.
-- It does not scan email attachments for malware.
-- SPF, DKIM and DMARC results are extracted from supplied headers; they are not independently verified.
-- A low risk score does not guarantee that an email is legitimate.
-- Authentication is a basic MVP implementation and should receive a security review before production use.
+This hackathon MVP does not include user authentication. Consequently, the Email History is shared among visitors to the same deployed application.
+
+- Use synthetic email samples for testing and demonstrations.
+- Do not submit real confidential emails, personal information or sensitive business messages.
+- Do not expose Groq API keys or database credentials.
+- The application does not visit extracted URLs or check live domain reputation.
+- It does not detonate or scan email attachments for malware.
+- SPF, DKIM and DMARC values are read from supplied headers; they are not independently verified.
+- URL and language checks are heuristic and can produce false positives or false negatives.
+- A low risk score is not proof that an email is legitimate.
+
+A production deployment would require stronger privacy controls, authentication, durable storage, monitoring, rate limiting and security testing.
 
 ## Project Objective
 
 To help users identify potential phishing emails, understand associated risks, review previous analysis results and make safer decisions before interacting with suspicious messages.
+
+---
+
+**PhishGuard AI — Intelligent Phishing Email Detection and Analysis System**
