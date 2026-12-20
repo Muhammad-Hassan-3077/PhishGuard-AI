@@ -36,7 +36,7 @@ _URL_RE = re.compile(r"""(?i)\b(?:https?://|www\.)[^\s<>"']+""")
 _HTML_TAG_RE = re.compile(r"</?[^>]+>")
 _MARKDOWN_CHAR_RE = re.compile(r"[*_#`>~]+")
 _CONTRADICTION_RE = re.compile(
-    r"\b(safe|legitimate|not\s*a\s*phish|no\s*risk|harmless)\b", re.IGNORECASE
+    r"\b(safe|legitimate|not\s*a\s*phish|no\s*risk|harmless|low\s+risk|no\s+indicators)\b", re.IGNORECASE
 )
 
 SYSTEM_PROMPT = (
@@ -132,8 +132,8 @@ def _validate_payload(data: Any) -> bool:
     )
 
 
-def _contradicts(score: int, text: str) -> bool:
-    if score < 45:
+def _contradicts(score: int, text: str, flagged: bool = False) -> bool:
+    if not flagged and score < 45:
         return False
     return bool(_CONTRADICTION_RE.search(text))
 
@@ -152,6 +152,27 @@ def _fallback_explanation(ids: Iterable[str], score: int, notice: str | None = N
     if notice:
         body = notice + " " + body
     return body
+
+
+_FORCED_FLAG_INDICATORS = frozenset({
+    "injection_signal", "display_name_mismatch", "hidden_text",
+    "risky_attachment", "risky_attachment_with_urgency",
+})
+
+
+def _flagged_explanation(ids: Iterable[str], score: int) -> str:
+    """Rule-based explanation for a forced-flagged message; never contains email text."""
+    rule_ids = [i for i in dict.fromkeys(ids) if i in _FORCED_FLAG_INDICATORS]
+    if not rule_ids:
+        rule_ids = list(dict.fromkeys(ids))
+    names = ", ".join(rule_ids) or "rule-based indicators"
+    return (
+        "This message was flagged for prompt-injection signals or other "
+        f"forced-flag rules. Rule-based indicators: {names}. "
+        "Treat it with caution: do not assume the message is safe to open. "
+        f"Rule-based score: {int(score)}/100. "
+        "This explanation is rule-based; the AI explanation was not used."
+    )
 
 
 def _build_evidence(result: dict, view: EmailView) -> dict:
@@ -216,10 +237,22 @@ def _ask_groq(evidence: dict):
     return None, "fallback_error"
 
 
-def explain_email(result: dict, view: EmailView) -> GuardResponse:
+def explain_email(result: dict, view: EmailView, flag_state: str | None = None) -> GuardResponse:
     evidence = _build_evidence(result, view)
-    ids = evidence["indicators"]
+    ids = list(evidence["indicators"])
+    if evidence.get("injection_signals") and "injection_signal" not in ids:
+        ids.append("injection_signal")
     score = evidence["score"]
+
+    flagged = bool(flag_state) and flag_state in (
+        flagging.AUTO_FLAGGED,
+        flagging.FLAGGED_REVIEW,
+    )
+
+    # Forced-flag short circuit: never call Groq for a message the rules flagged,
+    # especially when the score alone would not have flagged it.
+    if "injection_signal" in ids or (flagged and score < 45):
+        return GuardResponse(_flagged_explanation(ids, score), "fallback_flagged")
 
     raw_text, source = _ask_groq(evidence)
     if raw_text is not None:
@@ -233,7 +266,7 @@ def explain_email(result: dict, view: EmailView) -> GuardResponse:
                 + [str(item) for item in data.get("reasons", [])]
                 + [str(data.get("advice", ""))]
             )
-            if _contradicts(score, combined):
+            if _contradicts(score, combined, flagged=flagged):
                 return GuardResponse(
                     _fallback_explanation(ids, score, notice=_CONTRADICTION_NOTICE),
                     "fallback_contradiction",

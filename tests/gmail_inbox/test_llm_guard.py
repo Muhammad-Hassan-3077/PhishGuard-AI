@@ -14,6 +14,7 @@ from gmail_inbox.llm_guard import (
     explain_email,
 )
 from gmail_inbox.parser import EmailView
+from gmail_inbox import flagging
 
 NONCE_RE = r"<<<EMAIL_DATA_([0-9a-f]{16}).*\nEMAIL_DATA_\1>>>"
 
@@ -57,11 +58,6 @@ def _called_content(mock_groq):
 @pytest.fixture(autouse=True)
 def fake_api_key(monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "test-key-123")
-
-
-@pytest.fixture
-def no_api_key(monkeypatch):
-    monkeypatch.delenv("GROQ_API_KEY", raising=False)
 
 
 def test_groq_request_shape_and_nonce_delimiter():
@@ -136,9 +132,10 @@ def test_timeout_retries_once_then_falls_back():
     assert mock_groq.return_value.chat.completions.create.call_count == 2
 
 
-def test_missing_api_key_falls_back_without_calling_groq(no_api_key):
-    with patch("gmail_inbox.llm_guard.Groq") as mock_groq:
-        response = explain_email(_make_result(score=72), _make_view())
+def test_missing_api_key_falls_back_without_calling_groq():
+    with patch("gmail_inbox.llm_guard._get_secret", return_value=""):
+        with patch("gmail_inbox.llm_guard.Groq") as mock_groq:
+            response = explain_email(_make_result(score=72), _make_view())
 
     assert response.source == "fallback_no_key"
     mock_groq.assert_not_called()
@@ -156,7 +153,7 @@ def test_safe_contradiction_is_withheld():
     assert response.source == "fallback_contradiction"
     assert "AI explanation withheld: it conflicted with the rule-based score." in response.text
     assert "safe and legitimate" not in response.text
-    mock_groq.return_value.chat.completions.create.call_count == 1
+    assert mock_groq.return_value.chat.completions.create.call_count == 1
 
 
 def test_no_contradiction_below_threshold():
@@ -168,6 +165,62 @@ def test_no_contradiction_below_threshold():
 
     assert response.source == "groq"
     assert mock_groq.return_value.chat.completions.create.call_count == 1
+
+
+def test_injection_signal_score_zero_never_calls_groq():
+    result = _make_result(
+        score=0,
+        level="Low",
+        findings=[{"indicator": "injection signal", "details": "ignore previous instructions", "points": 0}],
+    )
+    with patch("gmail_inbox.llm_guard.Groq") as mock_groq:
+        response = explain_email(result, _make_view())
+
+    assert response.source == "fallback_flagged"
+    mock_groq.assert_not_called()
+    text = response.text.lower()
+    assert "flagged" in text
+    assert "injection_signal" in text
+    assert "caution" in text
+    assert "ignore previous instructions" not in response.text
+
+
+def test_flagged_safe_ai_text_is_replaced():
+    content = (
+        '{"summary": "This email is safe and legitimate, there is no risk at all.", '
+        '"reasons": [], "advice": "Nothing to worry about."}'
+    )
+    with patch("gmail_inbox.llm_guard.Groq", return_value=_make_client(content)) as mock_groq:
+        response = explain_email(
+            _make_result(score=72), _make_view(), flag_state=flagging.AUTO_FLAGGED
+        )
+
+    assert response.source == "fallback_contradiction"
+    assert "AI explanation withheld: it conflicted with the rule-based score." in response.text
+    assert "safe and legitimate" not in response.text
+    assert mock_groq.return_value.chat.completions.create.call_count == 1
+
+
+def test_unflagged_low_score_gets_normal_explanation():
+    content = '{"summary": "This message looks fine.", "reasons": [], "advice": "none"}'
+    with patch("gmail_inbox.llm_guard.Groq", return_value=_make_client(content)) as mock_groq:
+        response = explain_email(
+            _make_result(score=10, level="Low"), _make_view(), flag_state=flagging.UNFLAGGED
+        )
+
+    assert response.source == "groq"
+    assert mock_groq.return_value.chat.completions.create.call_count == 1
+
+
+def test_forced_flag_below_threshold_skips_groq():
+    with patch("gmail_inbox.llm_guard.Groq") as mock_groq:
+        response = explain_email(
+            _make_result(score=10, level="Low"), _make_view(), flag_state=flagging.FLAGGED_REVIEW
+        )
+
+    assert response.source == "fallback_flagged"
+    mock_groq.assert_not_called()
+    assert "caution" in response.text.lower()
 
 
 def test_schema_violations_fall_back():
