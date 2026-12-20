@@ -1,9 +1,8 @@
 import base64
-import httplib2
-from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import google.oauth2.credentials
+import httplib2
 import pytest
 from googleapiclient.errors import HttpError
 
@@ -40,6 +39,36 @@ def _service(message_raw=b"Subject: hi\n\nhello", list_ids=None, get_error=None,
         encoded = base64.urlsafe_b64encode(message_raw).decode().rstrip("=")
         messages.get.return_value.execute.return_value = {"id": "m1", "raw": encoded}
 
+    return svc
+
+
+def _capped_service(list_ids, get_results):
+    """Fake Gmail service for fetch_recent_capped.
+
+    get_results maps message id -> raw bytes (encoded here), a pre-encoded
+    string, or an exception to raise from ``execute``.
+    """
+    svc = MagicMock()
+    users = svc.users.return_value
+    messages = users.messages.return_value
+
+    messages.list.return_value.execute.return_value = {
+        "messages": [{"id": i} for i in list_ids]
+    }
+
+    def _get(*, userId, id, format):
+        result = get_results[id]
+        message = MagicMock()
+        if isinstance(result, Exception):
+            message.execute.side_effect = result
+        elif isinstance(result, str):
+            message.execute.return_value = {"id": id, "raw": result}
+        else:
+            encoded = base64.urlsafe_b64encode(result).decode().rstrip("=")
+            message.execute.return_value = {"id": id, "raw": encoded}
+        return message
+
+    messages.get.side_effect = _get
     return svc
 
 
@@ -96,27 +125,79 @@ def test_fetch_recent_capped_skips_oversized(monkeypatch):
     small = b"Subject: small\n\nok"
     big = b"X" * (reader.config.MAX_BYTES + 1)
 
-    svc = MagicMock()
-    users = svc.users.return_value
-    messages = users.messages.return_value
-    messages.list.return_value.execute.return_value = {
-        "messages": [{"id": "small"}, {"id": "big"}]
-    }
-
-    def _get(*, userId, id, format, num_retries):
-        payload = small if id == "small" else big
-        encoded = base64.urlsafe_b64encode(payload).decode().rstrip("=")
-        m = MagicMock()
-        m.execute.return_value = {"id": id, "raw": encoded}
-        return m
-
-    messages.get.side_effect = _get
+    svc = _capped_service(["small", "big"], {"small": small, "big": big})
     monkeypatch.setattr(reader, "build_service", lambda creds: svc)
 
     got, skipped = reader.fetch_recent_capped(object(), n=10)
 
     assert [m.id for m in got] == ["small"]
-    assert skipped == ["big"]
+    assert skipped == [reader.Skipped(message_id="big", reason="too large")]
+
+
+def test_fetch_recent_capped_all_fetches_raise_raises_unavailable(monkeypatch):
+    error = _http_error(403)
+    svc = _capped_service(
+        ["m1", "m2", "m3"],
+        {"m1": error, "m2": error, "m3": error},
+    )
+    monkeypatch.setattr(reader, "build_service", lambda creds: svc)
+
+    with pytest.raises(GmailUnavailable) as excinfo:
+        reader.fetch_recent_capped(object(), n=10)
+
+    assert str(excinfo.value) == "fetch failed: HttpError 403"
+
+
+def test_fetch_recent_capped_one_oversized_two_ok(monkeypatch):
+    small = b"Subject: small\n\nok"
+    big = b"X" * (reader.config.MAX_BYTES + 1)
+
+    svc = _capped_service(
+        ["big", "ok1", "ok2"],
+        {"big": big, "ok1": small, "ok2": b"Subject: hi\n\nbody"},
+    )
+    monkeypatch.setattr(reader, "build_service", lambda creds: svc)
+
+    messages, skipped = reader.fetch_recent_capped(object(), n=10)
+
+    assert len(messages) == 2
+    assert [m.id for m in messages] == ["ok1", "ok2"]
+    assert skipped == [reader.Skipped(message_id="big", reason="too large")]
+
+
+def test_fetch_recent_capped_decode_failed_is_skipped(monkeypatch):
+    # "Y" plus padding is invalid base64; urlsafe_b64decode raises binascii.Error.
+    svc = _capped_service(["bad", "ok1"], {"bad": "Y", "ok1": b"Subject: ok\n\nok"})
+    monkeypatch.setattr(reader, "build_service", lambda creds: svc)
+
+    messages, skipped = reader.fetch_recent_capped(object(), n=10)
+
+    assert [m.id for m in messages] == ["ok1"]
+    assert skipped == [reader.Skipped(message_id="bad", reason="decode failed")]
+
+
+def test_fetch_recent_capped_auth_expired_propagates(monkeypatch):
+    small = b"Subject: ok\n\nok"
+    svc = _capped_service(
+        ["ok1", "expired"],
+        {"ok1": small, "expired": _http_error(401)},
+    )
+    monkeypatch.setattr(reader, "build_service", lambda creds: svc)
+
+    with pytest.raises(AuthExpired):
+        reader.fetch_recent_capped(object(), n=10)
+
+
+def test_fetch_recent_capped_rate_limit_propagates(monkeypatch):
+    error = _http_error(429)
+    svc = _capped_service(
+        ["m1", "m2", "m3"],
+        {"m1": error, "m2": error, "m3": error},
+    )
+    monkeypatch.setattr(reader, "build_service", lambda creds: svc)
+
+    with pytest.raises(GmailUnavailable):
+        reader.fetch_recent_capped(object(), n=10)
 
 
 def test_build_service_static_discovery_without_network(monkeypatch):

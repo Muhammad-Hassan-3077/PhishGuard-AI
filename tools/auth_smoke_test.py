@@ -8,10 +8,11 @@ It builds the consent URL with the same Flow, state and PKCE logic as
 gmail_inbox.auth, opens it in the browser, and runs a one-shot local HTTP
 listener on port 8501 that handles only ``/?code=...&state=...``.
 
-It prints only the masked connected address and the fetched message count
-(capped at 10). It never prints tokens, secrets, raw email bodies, or full
-headers. It always exits by itself: after a successful callback, or after a
-120-second timeout with a clear message.
+It prints the masked connected address, the number of ids listed, the number
+fetched, the number skipped, and the skip reasons as counts (for example
+"fetch failed: HttpError 403: 10"). It never prints tokens, secrets, raw
+email bodies, or full headers. It always exits by itself: after a successful
+callback, or after a 120-second timeout with a clear message.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ import secrets
 import sys
 import threading
 import webbrowser
+from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -29,7 +31,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from gmail_inbox import auth, config, reader  # noqa: E402
+from gmail_inbox import auth, config, reader
+from gmail_inbox.errors import AuthExpired, GmailUnavailable  # noqa: E402
 
 TIMEOUT_SECONDS = 120
 FETCH_CAP = 10
@@ -150,9 +153,24 @@ def main() -> int:
     address = str(profile.get("emailAddress", "")).strip()
     masked = _masked_address(address)
 
-    messages, _skipped = reader.fetch_recent_capped(creds, n=FETCH_CAP)
+    try:
+        messages, skipped = reader.fetch_recent_capped(creds, n=FETCH_CAP)
+    except AuthExpired as exc:
+        print(f"Gmail unavailable: {exc}", file=sys.stderr)
+        return 1
+    except GmailUnavailable as exc:
+        print(f"Gmail fetch failed: {exc}", file=sys.stderr)
+        return 1
+
+    listed = len(messages) + len(skipped)
+    reason_counts = Counter(message.reason for message in skipped)
+
     print(f"Connected account: {masked}")
+    print(f"Ids listed: {listed}")
     print(f"Messages fetched: {len(messages)}")
+    print(f"Messages skipped: {len(skipped)}")
+    for reason, count in reason_counts.most_common():
+        print(f"{reason}: {count}")
     return 0
 
 
