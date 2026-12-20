@@ -32,9 +32,8 @@ FIXTURES_DIR = ROOT / "fixtures" / "emails"
 
 GMAIL_INSERT_SCOPE = "https://www.googleapis.com/auth/gmail.insert"
 OPENID_SCOPE = "openid"
-EMAIL_SCOPE_ALIASES = ("email", "https://www.googleapis.com/auth/userinfo.email")
-SCOPES = [GMAIL_INSERT_SCOPE, OPENID_SCOPE, "email"]
-GMAIL_SCOPE_PREFIX = "https://www.googleapis.com/auth/gmail"
+EMAIL_SCOPE = "https://www.googleapis.com/auth/userinfo.email"
+SCOPES = [GMAIL_INSERT_SCOPE, OPENID_SCOPE, EMAIL_SCOPE]
 
 
 def _fixture_files() -> list[Path]:
@@ -84,21 +83,14 @@ def _sign_in(flow: InstalledAppFlow):
             success_message="Authorization complete. You may close this window.",
         )
     except (Exception, KeyboardInterrupt) as exc:
-        print(f"Sign-in failed or was cancelled: {type(exc).__name__}")
+        print(f"Sign-in failed or was cancelled: {type(exc).__name__}: {exc}")
         return None
 
 
 def _granted_account(creds, client_id: str) -> str | None:
     granted = set(creds.scopes or [])
-    gmail_scopes = {s for s in granted if s.startswith(GMAIL_SCOPE_PREFIX)}
-    if gmail_scopes != {GMAIL_INSERT_SCOPE}:
-        print("Aborting: granted Gmail scopes are not exactly gmail.insert.")
-        return None
-    if "openid" not in granted:
-        print("Aborting: openid scope was not granted.")
-        return None
-    if not any(alias in granted for alias in EMAIL_SCOPE_ALIASES):
-        print("Aborting: email scope was not granted.")
+    if granted != {GMAIL_INSERT_SCOPE, OPENID_SCOPE, EMAIL_SCOPE}:
+        print("Aborting: granted scopes are not exactly gmail.insert, openid and email.")
         return None
 
     raw_id_token = creds.id_token
