@@ -28,7 +28,11 @@ class FakeSt:
         def _cache(fn=None, **kwargs):
             if fn is None:
                 return lambda f: f
-            return fn
+            store: dict = {}
+            def accessor(*args, **kwargs):
+                return store
+            accessor.clear = store.clear
+            return accessor
 
         self.cache_resource = _cache
 

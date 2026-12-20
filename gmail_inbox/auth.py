@@ -31,7 +31,6 @@ from gmail_inbox.errors import (
 
 STATE_STORE_KEY = "gmail_auth_states"
 STATE_TTL_SECONDS = 600
-REDIRECT_URI = config.REDIRECT_URI
 SCOPE = config.SCOPE
 REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 
@@ -65,26 +64,32 @@ def _client_config() -> dict:
             "client_secret": client_secret,
             "auth_uri": "https://accounts.google.com/o/oauth2/auth",
             "token_uri": "https://oauth2.googleapis.com/token",
-            "redirect_uris": [REDIRECT_URI],
+            "redirect_uris": [config.get_redirect_uri()],
         }
     }
 
 
 def _insecure_transport_enabled() -> bool:
-    # http://localhost only; never for https redirects.
-    return REDIRECT_URI.startswith("http://localhost")
+    # http:// only; never for https redirect URIs.
+    return config.get_redirect_uri().startswith("http://")
 
 
 def _build_flow(code_verifier: str | None = None) -> Flow:
-    flow = Flow.from_client_config(_client_config(), scopes=[SCOPE], redirect_uri=REDIRECT_URI)
+    flow = Flow.from_client_config(
+        _client_config(), scopes=[SCOPE], redirect_uri=config.get_redirect_uri()
+    )
     if code_verifier:
         flow.code_verifier = code_verifier
     return flow
 
 
 def _store() -> dict[str, PendingLogin]:
-    """Server-side registry: no disk, no DB, dies with the process."""
-    return st.cache_resource(_empty_store)()
+    """Server-side registry: the actual cached dict (state -> PendingLogin).
+
+    ``st.cache_resource`` holds one shared dict for the process; TTL and
+    single-use eviction are handled manually by ``_prune`` (600 s TTL).
+    """
+    return _empty_store()
 
 
 @st.cache_resource
