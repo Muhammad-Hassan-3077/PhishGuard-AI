@@ -1,7 +1,9 @@
 import base64
+import httplib2
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+import google.oauth2.credentials
 import pytest
 from googleapiclient.errors import HttpError
 
@@ -115,3 +117,16 @@ def test_fetch_recent_capped_skips_oversized(monkeypatch):
 
     assert [m.id for m in got] == ["small"]
     assert skipped == ["big"]
+
+
+def test_build_service_static_discovery_without_network(monkeypatch):
+    def _forbidden(*args, **kwargs):
+        raise AssertionError("build_service must not perform network requests")
+
+    monkeypatch.setattr(httplib2.Http, "request", _forbidden)
+    creds = google.oauth2.credentials.Credentials(token="dummy")
+
+    service = reader.build_service(creds)
+
+    assert service is not None
+    assert service.users is not None

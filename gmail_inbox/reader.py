@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Iterable
 
 import httplib2
+from google_auth_httplib2 import AuthorizedHttp
 from googleapiclient.discovery import build as build_discovery
 from googleapiclient.errors import HttpError
 
@@ -31,14 +32,16 @@ class RawMessage:
 
 
 def build_service(creds) -> object:
-    """Build a Gmail service with a 15 s HTTP timeout."""
-    http = httplib2.Http(timeout=config.HTTP_TIMEOUT_SECONDS)
+    """Build an authorized Gmail service with a 15 s HTTP timeout."""
+    http = AuthorizedHttp(
+        creds,
+        http=httplib2.Http(timeout=config.HTTP_TIMEOUT_SECONDS),
+    )
     return build_discovery(
         "gmail",
         "v1",
-        credentials=creds,
-        cache_discovery=False,
         http=http,
+        cache_discovery=False,
     )
 
 
