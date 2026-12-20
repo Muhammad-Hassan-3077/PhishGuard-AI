@@ -127,7 +127,7 @@ def test_attachment_metadata_from_headers_only():
 def test_risky_extension_set():
     expected = {
         ".html", ".htm", ".exe", ".js", ".scr", ".zip", ".iso", ".lnk",
-        ".docm", ".xlsm",
+        ".docm", ".xlsm", ".bat", ".vbs", ".ps1", ".jar", ".rar", ".7z",
     }
     assert RISKY_EXTENSIONS == expected
 

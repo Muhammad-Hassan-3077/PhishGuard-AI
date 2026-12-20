@@ -27,7 +27,7 @@ HEADER_KEYS = (
 
 RISKY_EXTENSIONS = frozenset({
     ".html", ".htm", ".exe", ".js", ".scr", ".zip", ".iso", ".lnk",
-    ".docm", ".xlsm",
+    ".docm", ".xlsm", ".bat", ".vbs", ".ps1", ".jar", ".rar", ".7z",
 })
 
 
